@@ -23,10 +23,14 @@ class HandLandmarks {
 
 /// Resultado de MediaPipe para un frame de cámara (0, 1 o 2 manos).
 class HandFrame {
-  const HandFrame({required this.hands, required this.timestamp});
+  const HandFrame({required this.hands, required this.timestamp, this.aspectRatio = 1.0});
 
   final List<HandLandmarks> hands;
   final DateTime timestamp;
+
+  /// Ancho / alto de la imagen que analizó MediaPipe. Hace falta porque x se
+  /// normaliza al ancho e y al alto (ver KeypointNormalizer).
+  final double aspectRatio;
 
   bool get hasHands => hands.isNotEmpty;
 

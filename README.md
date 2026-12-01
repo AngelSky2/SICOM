@@ -113,8 +113,8 @@ conexión a internet para funcionar.
 - **Qué es:** la versión ligera de TensorFlow para móviles.
 - **Cómo se usa:** `TfliteSignClassifierDataSource` carga `assets/models/sign_lstm.tflite` y
   `labels.txt`, y ejecuta el modelo en un **isolate** (hilo aparte) para que la cámara no se trabe.
-  Corre cada 5 frames sobre la ventana de 30. Después, `PredictionSmoother` solo acepta una palabra
-  si sale **3 veces seguidas** con una confianza mayor al umbral (80 % por defecto).
+  Corre cada 2 frames sobre la ventana deslizante de 30. Después, `PredictionSmoother` solo acepta una palabra
+  si sale **2 veces seguidas** con una confianza mayor al umbral (80 % por defecto).
 - **Cómo está:** 🟡 el código está integrado y probado en su lógica. Se activa poniendo
   `hasTrainedModel = true` cuando exista el `.tflite`. El modelo se exporta sin capas raras
   (sin `Masking` y con lote fijo de 1) para que sea compatible con TFLite en el celular.
@@ -166,7 +166,7 @@ conexión a internet para funcionar.
                                                                                     ▼
  ┌─────────────┐   palabra    ┌──────────────────────┐   probabilidades   ┌────────────────────┐
  │ flutter_tts │ ◄─────────── │ PredictionSmoother   │ ◄───────────────── │ LSTM (.tflite)     │
- │  (voz)      │              │ estable + umbral     │     (softmax)      │ cada 5 frames      │
+ │  (voz)      │              │ estable + umbral     │     (softmax)      │ cada 2 frames      │
  └─────────────┘              └──────────────────────┘                    └────────────────────┘
 ```
 
@@ -178,9 +178,9 @@ Paso a paso, en cada frame de la cámara:
 3. **Normalización**: cada mano se convierte en 63 números independientes de la posición y la
    distancia a la cámara. Con dos manos son **126 números por frame**.
 4. **Ventana deslizante**: se guardan los **últimos 30 frames** (≈ 1 segundo).
-5. **LSTM**: cada 5 frames nuevos, la secuencia `[30 × 126]` entra al modelo, que devuelve una
+5. **LSTM**: cada 2 frames nuevos, la secuencia `[30 × 126]` entra al modelo, que devuelve una
    probabilidad para cada seña.
-6. **Suavizado**: una seña solo se acepta si sale **3 veces seguidas** por encima del umbral de
+6. **Suavizado**: una seña solo se acepta si sale **2 veces seguidas** por encima del umbral de
    confianza (80 % por defecto) y no se repite hasta que cambie.
 7. **Resultado**: la palabra se agrega a la frase en pantalla y, si está activado, **se dice en voz alta**.
 
@@ -359,10 +359,10 @@ llega de Kotlin (`fromMap`); el resto de la app solo trabaja con la *entidad* `H
 | `domain/repositories/sign_classifier_repository.dart` | Interfaz: `load()`, `classify(secuencia)`, `labels`, `isLoaded`. |
 | `domain/services/keypoint_normalizer.dart` | Convierte un `HandFrame` en **126 números** (resta la muñeca y escala). Es copia exacta de la versión de Python. |
 | `domain/services/sequence_buffer.dart` | Cola de tamaño fijo con los **últimos 30 frames**. |
-| `domain/services/prediction_smoother.dart` | Acepta una seña solo si sale **3 veces seguidas** sobre el umbral y no la repite hasta que cambie. |
+| `domain/services/prediction_smoother.dart` | Acepta una seña solo si sale **2 veces seguidas** sobre el umbral y no la repite hasta que cambie. |
 | `domain/usecases/hand_tracking_usecases.dart` | `StartHandTracking`, `StopHandTracking`, `WatchHandFrames`. |
 | `domain/usecases/load_sign_model_usecase.dart` | Carga el modelo y expone `isReady`. |
-| `domain/usecases/recognize_sign_usecase.dart` | **El pipeline completo por frame**: normalizar → buffer → cada 5 frames LSTM → suavizar. Si no hay manos durante 10 frames, reinicia. |
+| `domain/usecases/recognize_sign_usecase.dart` | **El pipeline completo por frame**: normalizar → buffer deslizante → cada 2 frames LSTM → suavizar. Si no hay manos durante 10 frames, reinicia. |
 
 **Datos**
 | Archivo | Qué hace |
@@ -505,10 +505,14 @@ al entrenar. Detalle completo en [`docs/FEATURE_SPEC.md`](docs/FEATURE_SPEC.md).
 
 - Entrada del modelo: `float32[1, 30, 126]` → salida `float32[1, N]`.
 - Frame = `[mano izquierda (63) | mano derecha (63)]`; si falta una mano, van 63 ceros.
-- Por cada mano: se **resta la muñeca** a los 21 puntos y se **divide** por el mayor valor
-  absoluto de x/y.
-- La imagen se procesa **espejada** (como un selfie) tanto al grabar como en el celular, para
-  que "izquierda" y "derecha" coincidan.
+- Por cada mano: x y z se multiplican por la **proporción de la imagen** (ancho / alto), se
+  **resta la muñeca** a los 21 puntos y se **divide** por el mayor valor absoluto de x/y. La
+  proporción hace que la mano tenga la misma forma en la webcam horizontal (640×480) y en el
+  celular vertical.
+- La imagen se procesa **espejada** (como un selfie) tanto al grabar como en el celular.
+- **MediaPipe del celular (Tasks) etiqueta izquierda/derecha al revés que el de Python**, así que
+  `HandLandmarkerChannel.kt` invierte la etiqueta. Sin eso cada mano cae en el casillero
+  equivocado y el modelo responde casi al azar.
 
 | Constante | Python (`ml/src/config.py`) | Dart (`lib/core/constants/ml_constants.dart`) |
 |-----------|-----------------------------|-----------------------------------------------|
@@ -572,16 +576,20 @@ son mucho más rápidas. Con la app abierta: `r` recarga cambios de Dart, `R` re
 
 ```bash
 cd ml
-python3.11 -m venv .venv
+# Arch trae Python 3.14 y MediaPipe/TensorFlow no lo soportan: se usa uv para tener 3.11
+sudo pacman -S uv
+uv venv --python 3.11 .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+uv pip install -r requirements.txt
 
-python src/collect_data.py                 # 1. grabar (40 secuencias por seña)
+python src/collect_data.py --action hola gracias   # 1. grabar SOLO las señas que quieras
 python src/train_lstm.py                   # 2. entrenar
 python src/realtime_test.py                # 3. probar en el PC (opcional)
 python src/export_tflite.py --copy-to-app  # 4. exportar a la app
 ```
 Después pon `hasTrainedModel = true` en `app_constants.dart` y ejecuta `flutter run`.
+
+**Elegir tus palabras:** el entrenamiento usa solo las señas que tengan grabaciones en `ml/data/` (mínimo 2 señas y 5 grabaciones de cada una; se recomiendan 30-40). Puedes grabar cualquier palabra, aunque no esté en `ACTIONS`: `python src/collect_data.py --action "buenos dias"`. El `labels.txt` que llega a la app se genera con esas señas.
 
 **Consejos para un buen modelo**
 - Graba con distintas luces, fondos, ropa y distancias; si puedes, con varias personas.

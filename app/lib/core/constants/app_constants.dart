@@ -8,7 +8,7 @@ abstract final class AppConstants {
 
   /// Pásalo a `true` cuando copies `sign_lstm.tflite` y `labels.txt` a
   /// `assets/models/` (lo hace `ml/src/export_tflite.py --copy-to-app`).
-  static const bool hasTrainedModel = false;
+  static const bool hasTrainedModel = true;
 
   /// Solo para ver la UI: inventa palabras aunque no haya modelo.
   /// ¡No reconoce nada de verdad! Mantener en `false`.

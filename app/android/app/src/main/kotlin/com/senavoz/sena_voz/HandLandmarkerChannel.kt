@@ -123,15 +123,27 @@ class HandLandmarkerChannel(
                 flat.add(p.y().toDouble())
                 flat.add(p.z().toDouble())
             }
+            // MediaPipe Tasks etiqueta la lateralidad AL REVÉS que mediapipe
+            // (Python, mp.solutions.hands) sobre la misma imagen espejada
+            // (verificado con woman_hands.jpg). El modelo se entrena en
+            // Python, así que aquí se invierte para usar su misma convención.
+            val label = if ((category?.categoryName() ?: "Left") == "Left") "Right" else "Left"
             hands.add(
                 mapOf(
-                    "handedness" to (category?.categoryName() ?: "Right"),
+                    "handedness" to label,
                     "score" to (category?.score()?.toDouble() ?: 1.0),
                     "landmarks" to flat,
                 )
             )
         }
-        return mapOf("timestamp" to System.currentTimeMillis(), "hands" to hands)
+        return mapOf(
+            "timestamp" to System.currentTimeMillis(),
+            // Tamaño de la imagen analizada (ya vertical): las coordenadas
+            // x/y vienen normalizadas a ancho/alto, Dart necesita la proporción.
+            "width" to upright.width,
+            "height" to upright.height,
+            "hands" to hands,
+        )
     }
 
     /**

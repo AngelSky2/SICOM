@@ -58,6 +58,10 @@ class RecognizeSignUseCase {
         (_) => RecognitionStep(live: _lastLive, bufferFill: _buffer.fill),
         (prediction) {
           _lastLive = prediction;
+          // La ventana NO se vacía al aceptar una palabra: sigue deslizándose,
+          // así la siguiente seña se reconoce en cuanto domina la ventana, sin
+          // esperar a llenar 30 frames otra vez. El suavizador evita que la
+          // misma palabra se repita.
           final accepted = _smoother.push(prediction, threshold: threshold);
           return RecognitionStep(
             live: prediction,

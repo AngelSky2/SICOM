@@ -16,7 +16,7 @@ class KeypointNormalizer {
 
     for (final hand in frame.hands) {
       if (hand.points.length != MlConstants.landmarksPerHand) continue;
-      final vec = _normalizeHand(hand.points);
+      final vec = _normalizeHand(hand.points, frame.aspectRatio);
       if (hand.handedness == Handedness.left) {
         left = vec;
       } else {
@@ -26,20 +26,23 @@ class KeypointNormalizer {
     return [...left, ...right];
   }
 
-  List<double> _normalizeHand(List<Landmark> pts) {
+  /// [aspect] = ancho / alto de la imagen. x y z se multiplican por él para
+  /// que la mano tenga la misma forma en una webcam horizontal (donde se
+  /// grabó el dataset) que en el celular vertical.
+  List<double> _normalizeHand(List<Landmark> pts, double aspect) {
     final wrist = pts.first;
     double scale = 0;
     for (final p in pts) {
-      scale = math.max(scale, (p.x - wrist.x).abs());
+      scale = math.max(scale, ((p.x - wrist.x) * aspect).abs());
       scale = math.max(scale, (p.y - wrist.y).abs());
     }
     final s = scale > 1e-6 ? scale : 1.0;
 
     return [
       for (final p in pts) ...[
-        (p.x - wrist.x) / s,
+        (p.x - wrist.x) * aspect / s,
         (p.y - wrist.y) / s,
-        (p.z - wrist.z) / s,
+        (p.z - wrist.z) * aspect / s,
       ],
     ];
   }

@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import tensorflow as tf
 
-from config import ACTIONS, KERAS_MODEL_PATH, SEQUENCE_LENGTH
+from config import KERAS_MODEL_PATH, LABELS_PATH, SEQUENCE_LENGTH
 from keypoints import create_hands_detector, extract_keypoints, draw_landmarks
 
 THRESHOLD = 0.8
@@ -17,6 +17,8 @@ THRESHOLD = 0.8
 
 def main():
     model = tf.keras.models.load_model(KERAS_MODEL_PATH)
+    # Las etiquetas salen del entrenamiento (solo las señas que grabaste).
+    ACTIONS = LABELS_PATH.read_text(encoding="utf-8").split()
     window = deque(maxlen=SEQUENCE_LENGTH)
     sentence = []
     cap = cv2.VideoCapture(0)
@@ -29,7 +31,7 @@ def main():
             frame = cv2.flip(frame, 1)
             results = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
             draw_landmarks(frame, results)
-            window.append(extract_keypoints(results))
+            window.append(extract_keypoints(results, frame.shape[1] / frame.shape[0]))
 
             if len(window) == SEQUENCE_LENGTH:
                 probs = model.predict(np.expand_dims(np.array(window), 0), verbose=0)[0]

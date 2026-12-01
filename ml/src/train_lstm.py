@@ -9,17 +9,16 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report, confusion_matrix
 
 from config import (
-    ACTIONS, DATA_DIR, SEQUENCE_LENGTH, NUM_FEATURES, EPOCHS, BATCH_SIZE,
+    DATA_DIR, discover_actions, SEQUENCE_LENGTH, NUM_FEATURES, EPOCHS, BATCH_SIZE,
     TEST_SIZE, SEED, KERAS_MODEL_PATH, LABELS_PATH, MODELS_DIR,
 )
 
 
-def load_dataset():
+def load_dataset(actions):
     X, y = [], []
-    for idx, action in enumerate(ACTIONS):
+    for idx, action in enumerate(actions):
         files = sorted((DATA_DIR / action).glob("*.npy"))
-        if not files:
-            print(f"[AVISO] No hay datos para '{action}'")
+        print(f"  {action}: {len(files)} grabaciones")
         for f in files:
             seq = np.load(f)
             if seq.shape == (SEQUENCE_LENGTH, NUM_FEATURES):
@@ -64,15 +63,25 @@ def build_model(num_classes):
 
 def main():
     tf.random.set_seed(SEED)
-    X, y = load_dataset()
-    print(f"Dataset: X={X.shape}  y={y.shape}  clases={len(ACTIONS)}")
+    actions = discover_actions()
+    if len(actions) < 2:
+        raise SystemExit(
+            "Necesitas grabaciones de al menos 2 señas. Ejemplo:\n"
+            "  python src/collect_data.py --action hola gracias"
+        )
+    print(f"Entrenando con {len(actions)} señas:")
+    X, y = load_dataset(actions)
+    counts = np.bincount(y, minlength=len(actions))
+    if counts.min() < 5:
+        raise SystemExit("Cada seña necesita al menos 5 grabaciones (se recomiendan 30-40).")
+    print(f"Dataset: X={X.shape}  y={y.shape}  clases={len(actions)}")
 
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=TEST_SIZE, stratify=y, random_state=SEED
     )
     X_train, y_train = augment(X_train, y_train)
 
-    model = build_model(len(ACTIONS))
+    model = build_model(len(actions))
     model.summary()
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -88,11 +97,11 @@ def main():
     )
 
     y_pred = model.predict(X_test).argmax(axis=1)
-    print(classification_report(y_test, y_pred, target_names=ACTIONS, zero_division=0))
+    print(classification_report(y_test, y_pred, labels=list(range(len(actions))), target_names=actions, zero_division=0))
     print(confusion_matrix(y_test, y_pred))
 
     model.save(KERAS_MODEL_PATH)
-    LABELS_PATH.write_text("\n".join(ACTIONS), encoding="utf-8")
+    LABELS_PATH.write_text("\n".join(actions), encoding="utf-8")
     print(f"Modelo guardado en {KERAS_MODEL_PATH}")
     print(f"Etiquetas guardadas en {LABELS_PATH}")
 

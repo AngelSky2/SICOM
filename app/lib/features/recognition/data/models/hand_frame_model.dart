@@ -9,7 +9,7 @@ import '../../domain/entities/hand_frame.dart';
 ///                "landmarks": [x0, y0, z0, x1, y1, z1, ... x20, y20, z20] } ] }
 /// ```
 class HandFrameModel extends HandFrame {
-  const HandFrameModel({required super.hands, required super.timestamp});
+  const HandFrameModel({required super.hands, required super.timestamp, super.aspectRatio});
 
   factory HandFrameModel.fromMap(Map<dynamic, dynamic> map) {
     final rawHands = (map['hands'] as List?) ?? const [];
@@ -31,7 +31,10 @@ class HandFrameModel extends HandFrame {
     }
 
     final ts = map['timestamp'] as int?;
+    final w = (map['width'] as num?)?.toDouble();
+    final h = (map['height'] as num?)?.toDouble();
     return HandFrameModel(
+      aspectRatio: (w != null && h != null && h > 0) ? w / h : 1.0,
       hands: hands,
       timestamp: ts != null ? DateTime.fromMillisecondsSinceEpoch(ts) : DateTime.now(),
     );
