@@ -13,6 +13,7 @@ class DictionaryLocalDataSource {
           category: 'Saludos',
           description: 'Saludo básico para iniciar una conversación.',
           steps: ['Mano abierta a la altura de la frente', 'Mueve la mano hacia afuera'],
+          videoAsset: 'assets/videos/hola.mp4',
         ),
         SignEntry(
           label: 'gracias',
@@ -20,6 +21,7 @@ class DictionaryLocalDataSource {
           category: 'Cortesía',
           description: 'Expresa agradecimiento.',
           steps: ['Dedos juntos tocando el mentón', 'Lleva la mano hacia adelante'],
+          videoAsset: 'assets/videos/gracias.mp4',
         ),
         SignEntry(
           label: 'por_favor',
@@ -27,6 +29,7 @@ class DictionaryLocalDataSource {
           category: 'Cortesía',
           description: 'Petición amable.',
           steps: ['Mano abierta sobre el pecho', 'Movimiento circular'],
+          videoAsset: 'assets/videos/por_favor.mp4',
         ),
         SignEntry(
           label: 'si',
@@ -34,6 +37,7 @@ class DictionaryLocalDataSource {
           category: 'Respuestas',
           description: 'Afirmación.',
           steps: ['Puño cerrado', 'Movimiento de arriba hacia abajo'],
+          videoAsset: 'assets/videos/si.mp4',
         ),
         SignEntry(
           label: 'no',
@@ -41,6 +45,7 @@ class DictionaryLocalDataSource {
           category: 'Respuestas',
           description: 'Negación.',
           steps: ['Dedo índice levantado', 'Movimiento lateral'],
+          videoAsset: 'assets/videos/no.mp4',
         ),
         SignEntry(
           label: 'ayuda',
@@ -48,6 +53,7 @@ class DictionaryLocalDataSource {
           category: 'Emergencia',
           description: 'Solicitar ayuda.',
           steps: ['Puño con pulgar arriba sobre la palma contraria', 'Eleva ambas manos'],
+          videoAsset: 'assets/videos/ayuda.mp4',
         ),
         SignEntry(
           label: 'agua',
@@ -55,6 +61,7 @@ class DictionaryLocalDataSource {
           category: 'Necesidades',
           description: 'Pedir agua.',
           steps: ['Letra "W" con la mano', 'Toca el mentón dos veces'],
+          videoAsset: 'assets/videos/agua.mp4',
         ),
         SignEntry(
           label: 'te_quiero',
@@ -62,6 +69,7 @@ class DictionaryLocalDataSource {
           category: 'Emociones',
           description: 'Expresar cariño.',
           steps: ['Extiende pulgar, índice y meñique', 'Dirige la palma hacia la persona'],
+          videoAsset: 'assets/videos/te_quiero.mp4',
         ),
       ];
 }

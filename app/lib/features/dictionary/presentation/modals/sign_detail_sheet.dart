@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -13,13 +14,47 @@ Future<void> showSignDetailSheet(BuildContext context, SignEntry sign) {
   );
 }
 
-class _SignDetailSheet extends StatelessWidget {
+class _SignDetailSheet extends StatefulWidget {
   const _SignDetailSheet({required this.sign});
   final SignEntry sign;
 
   @override
+  State<_SignDetailSheet> createState() => _SignDetailSheetState();
+}
+
+class _SignDetailSheetState extends State<_SignDetailSheet> {
+  late VideoPlayerController _controller;
+  bool _isInitialized = false;
+  bool _hasError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.asset(widget.sign.videoAsset)
+      ..setLooping(true)
+      ..initialize().then((_) {
+        if (mounted) {
+          setState(() => _isInitialized = true);
+          _controller.play();
+        }
+      }).catchError((_) {
+        if (mounted) {
+          setState(() => _hasError = true);
+        }
+      });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final sign = widget.sign;
+
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -84,16 +119,39 @@ class _SignDetailSheet extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            Container(
-              height: 160,
-              width: double.infinity,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                height: 200,
+                width: double.infinity,
                 color: AppColors.surfaceLight,
-                borderRadius: BorderRadius.circular(20),
+                child: _hasError
+                    ? Center(
+                        child: Text(
+                          'No se pudo cargar ${sign.videoAsset}',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      )
+                    : _isInitialized
+                        ? GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _controller.value.isPlaying
+                                    ? _controller.pause()
+                                    : _controller.play();
+                              });
+                            },
+                            child: FittedBox(
+                              fit: BoxFit.cover,
+                              child: SizedBox(
+                                width: _controller.value.size.width,
+                                height: _controller.value.size.height,
+                                child: VideoPlayer(_controller),
+                              ),
+                            ),
+                          )
+                        : const Center(child: CircularProgressIndicator()),
               ),
-              child: Text('Aquí irá el video/GIF de la seña',
-                  style: theme.textTheme.bodyMedium),
             ),
           ],
         ),
