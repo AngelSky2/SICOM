@@ -1,0 +1,7 @@
+# Python / ML
+ml/.venv/
+ml/data/**/*.npy
+ml/data_backup_original/
+ml/models/logs/
+__pycache__/
+*.pyc
